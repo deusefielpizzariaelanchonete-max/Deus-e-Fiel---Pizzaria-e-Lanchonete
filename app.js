@@ -1686,9 +1686,16 @@
   $('#addToCart').addEventListener('click',()=>{const dish=dishes.find(item=>item.id===selectedDishId);if(!dish)return;if(!isSpecialCategory(dish.category)&&!isBusinessOpen()){renderBusinessHours();toast('A solicitação fica disponível durante o horário de funcionamento.');return;}if(!isDishAvailable(dish)){render();$('#foodDialog').close();toast('Este Especial do dia está fora do período programado.');return;}const preference=$('#productPreference').value.trim();const existing=cart.find(item=>item.id===dish.id&&item.preference===preference);if(existing)existing.quantity++;else cart.push({id:dish.id,name:dish.name,price:Number(dish.price),quantity:1,preference});renderCart();$('#foodDialog').close();$('#cartDialog').showModal();});
   $('#shareLaunch').addEventListener('click',async()=>{
     const sharedUrl=new URL(location.href);
-    const savedShortUrl=String(business.shortUrl||read('saborNordesteBusiness',{}).shortUrl||'').trim();
-    const shareData={title:business.name||document.title,text:business.shareText||'Confira a vitrine de Assis Serviços Digitais',url:savedShortUrl||sharedUrl.href};
+    const shareData={title:business.name||document.title,text:business.shareText||'Confira a vitrine de Assis Serviços Digitais',url:sharedUrl.href};
     if(navigator.share){
+      try{
+        const response=await fetch(defaultOgImage,{cache:'no-store'});
+        if(response.ok){
+          const coverFile=new File([await response.blob()],'capa-compartilhamento.jpg',{type:'image/jpeg'});
+          const withCover={...shareData,files:[coverFile]};
+          if(navigator.canShare?.(withCover)){await navigator.share(withCover);return;}
+        }
+      }catch(error){if(error.name==='AbortError')return;console.warn('Não foi possível anexar a capa JPEG; compartilhando o link da vitrine.',error);}
       if(!navigator.canShare||navigator.canShare(shareData)){
         try{await navigator.share(shareData);return;}catch(error){if(error.name==='AbortError')return;console.warn('O compartilhamento nativo não ficou disponível; oferecendo cópia do link.',error);}
       }

@@ -69,7 +69,7 @@ body{background:var(--visual-page,#e9e3d9)}.menu-shell{position:relative;isolati
 #foodDialog .dialog-body>*{position:relative;z-index:1}
 #foodDialog #detailCategory,#foodDialog #detailDescription,#foodDialog #detailIngredients,#foodDialog .ingredients>span,#foodDialog #detailPrice,#foodDialog .food-dialog-title h2{color:#111!important}
 #foodDialog #detailDescription,#foodDialog #detailIngredients{font-weight:700}
-.hero-visual-background{position:absolute;inset:0;z-index:2;pointer-events:none;background-image:var(--visual-background,none);background-position:var(--visual-bg-x,50%) var(--visual-bg-y,50%);background-size:cover;background-repeat:no-repeat;opacity:var(--visual-opacity,.35)}
+.hero-visual-background{display:none}
 .special-feature{isolation:isolate}
 .special-feature{border:4px solid #000}
 .share-launch{border:0;background:linear-gradient(110deg,#f97316 0%,#e11d69 52%,#7c3aed 100%);color:#fff;box-shadow:0 3px 10px #9f2c6438}

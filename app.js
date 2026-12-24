@@ -632,17 +632,49 @@
       [opening,closing].forEach(input=>{input.disabled=closed.checked;input.required=!closed.checked;});
     });
   }
-  $('#weeklyHours').addEventListener('click',event=>{
-    const input=event.target.closest('[data-close-time]');
-    if(!input||input.disabled)return;
-    input.scrollIntoView({block:'center',inline:'nearest',behavior:'auto'});
-    try{input.showPicker?.();}catch(error){/* O navegador pode abrir o seletor nativamente. */}
-  });
   $('#weeklyHours').addEventListener('change',event=>{
     if(!event.target.matches('[data-closed]'))return;
     event.target.closest('[data-day]').querySelectorAll('input[type="time"]').forEach(input=>{input.disabled=event.target.checked;input.required=!event.target.checked;});
   });
   const hoursForm=$('#hoursForm');
+  const timePickerDialog=document.createElement('dialog');
+  timePickerDialog.className='dialog time-picker-dialog';
+  timePickerDialog.setAttribute('aria-labelledby','timePickerTitle');
+  timePickerDialog.innerHTML='<div class="dialog-body"><h2 id="timePickerTitle">Definir horário</h2><div class="time-picker-fields"><label>Hora<select id="timePickerHour" aria-label="Hora"></select></label><label>Minuto<select id="timePickerMinute" aria-label="Minuto"></select></label></div><div class="time-picker-actions"><button type="button" class="time-picker-cancel">Cancelar</button><button type="button" class="primary-button time-picker-confirm">Definir</button></div></div>';
+  document.body.append(timePickerDialog);
+  const timePickerHour=timePickerDialog.querySelector('#timePickerHour');
+  const timePickerMinute=timePickerDialog.querySelector('#timePickerMinute');
+  const twoDigits=value=>String(value).padStart(2,'0');
+  for(let hour=0;hour<24;hour++)timePickerHour.add(new Option(twoDigits(hour),twoDigits(hour)));
+  for(let minute=0;minute<60;minute++)timePickerMinute.add(new Option(twoDigits(minute),twoDigits(minute)));
+  let activeTimeInput=null;
+  function openTimePicker(input){
+    if(!input||input.disabled)return;
+    activeTimeInput=input;
+    const [hour='09',minute='00']=String(input.value||'09:00').split(':');
+    timePickerHour.value=hour;timePickerMinute.value=minute;
+    timePickerDialog.showModal();
+  }
+  hoursForm.addEventListener('click',event=>{
+    const input=event.target.closest('#weeklyHours input[type="time"],.special-hours input[type="time"]');
+    if(!input)return;
+    event.preventDefault();
+    openTimePicker(input);
+  });
+  hoursForm.addEventListener('keydown',event=>{
+    if(!event.target.matches('#weeklyHours input[type="time"],.special-hours input[type="time"]'))return;
+    if(event.key!=='Enter'&&event.key!==' ')return;
+    event.preventDefault();openTimePicker(event.target);
+  });
+  timePickerDialog.querySelector('.time-picker-cancel').addEventListener('click',()=>timePickerDialog.close());
+  timePickerDialog.querySelector('.time-picker-confirm').addEventListener('click',()=>{
+    if(!activeTimeInput)return;
+    activeTimeInput.value=`${timePickerHour.value}:${timePickerMinute.value}`;
+    activeTimeInput.dispatchEvent(new Event('input',{bubbles:true}));
+    activeTimeInput.dispatchEvent(new Event('change',{bubbles:true}));
+    timePickerDialog.close();
+  });
+  timePickerDialog.addEventListener('close',()=>{activeTimeInput=null;});
   const hoursTabs=document.createElement('div');
   hoursTabs.className='hours-admin-tabs';
   hoursTabs.setAttribute('role','tablist');

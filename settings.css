@@ -91,8 +91,9 @@ body{background:var(--visual-page,#e9e3d9)}.menu-shell{position:relative;isolati
 
 /* Mobile layout: larger touch targets, clearer spacing, and dialogs sized for the viewport. */
 @media(max-width:600px){
+  html,body{width:100%;min-width:0;overflow-x:clip}
   body{background:var(--cream)}
-  .menu-shell{width:100%;min-height:100svh;min-height:100dvh;box-shadow:none;padding-bottom:env(safe-area-inset-bottom)}
+  .menu-shell{width:100vw;max-width:100%;min-width:0;min-height:100svh;min-height:100dvh;overflow-x:clip;box-shadow:none;padding-bottom:env(safe-area-inset-bottom)}
   .menu-shell::before{background-size:cover}
   .hero{height:clamp(280px,58svh,390px);padding:30px 22px calc(27px + env(safe-area-inset-bottom));background-size:cover;background-position:center 52%;background-repeat:no-repeat}
   .owner-button{top:max(16px,env(safe-area-inset-top));left:16px;min-height:42px;padding:0 13px}
@@ -211,6 +212,9 @@ footer,footer p{color:var(--visual-footer-text,#765f50)}
 .admin-search-box label{font-size:13px;font-weight:700;color:var(--ink)}
 .admin-search-box input{width:100%;min-height:44px;padding:10px 13px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font:16px var(--sans)}
 .admin-search-box small{font-size:12px;color:var(--muted)}
+.share-text-unlock{min-height:38px;margin:-6px 0 12px;padding:8px 11px;border:1px solid #d5ddca;border-radius:8px;background:#f7f8f1;color:#273d30;font-size:12px}
+.share-text-unlock:hover{background:#eaf0e7}
+#identityForm input[readonly],#identityForm textarea[readonly],#identityForm input:disabled,#identityForm select:disabled{background:#f1f2f3;border-color:#d4d7d9;color:#42484d;cursor:default}
 #adminList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-height:none;overflow:visible;padding:0}
 #adminList .admin-row{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:12px;margin:0;border:1px solid var(--line);border-radius:14px;background:var(--paper);box-shadow:0 3px 10px #39231d0d}
 #adminList .admin-thumb{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;border-radius:9px}

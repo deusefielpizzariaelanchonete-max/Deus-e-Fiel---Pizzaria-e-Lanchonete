@@ -1713,6 +1713,7 @@
       heroImageDraft=newHeroImage;
       heroTransparencyPreview=null;
       localStorage.setItem('saborNordesteBusiness', JSON.stringify(business));
+      setIdentityEditing(false);
       applyOgPreview();
       render();
       toast('Configurações salvas!');
@@ -1765,9 +1766,34 @@
     }catch(error){console.warn('A cópia automática do link não ficou disponível.',error);}
     window.prompt('Copie o link da vitrine para compartilhar:',shareData.url);
   });
-  $('.admin-tabs [data-tab="identity"]').addEventListener('click',()=>{
-    $('#editShareText').value=business.shareText||'Confira a vitrine de Assis Serviços Digitais';
+  const identityEditFields=[...$('#identityForm').querySelectorAll('input:not([type="hidden"]),select,textarea')];
+  const editShareTextField=$('#editShareText');
+  const editShareTextToggle=$('#editShareTextToggle');
+  let identityEditing=false;
+  function setIdentityEditing(enabled){
+    identityEditing=enabled;
+    identityEditFields.forEach(field=>{
+      if(field.type==='file'||field.tagName==='SELECT'||field.type==='checkbox'||field.type==='radio')field.disabled=!enabled;
+      else field.readOnly=!enabled;
+    });
+    editShareTextToggle.setAttribute('aria-pressed',String(enabled));
+    editShareTextToggle.textContent=enabled?'🔓 Bloquear campos':'🔒 Liberar todos os campos';
+  }
+  setIdentityEditing(false);
+  editShareTextToggle.addEventListener('click',()=>{
+    if(identityEditing){setIdentityEditing(false);return;}
+    const enteredPassword=window.prompt('Digite a senha do painel do proprietário para liberar os campos da aba Identidade.');
+    if(enteredPassword===null)return;
+    if(enteredPassword!==ownerPassword){toast('Senha incorreta. Os campos continuam bloqueados.');return;}
+    setIdentityEditing(true);
+    identityEditFields.find(field=>!field.disabled)?.focus();
   });
+  $('.admin-tabs [data-tab="identity"]').addEventListener('click',()=>{
+    editShareTextField.value=business.shareText||'Confira a vitrine de Assis Serviços Digitais';
+    setIdentityEditing(false);
+  });
+  document.querySelectorAll('.admin-tabs .tab:not([data-tab="identity"])').forEach(tab=>tab.addEventListener('click',()=>setIdentityEditing(false)));
+  adminDialog.addEventListener('close',()=>setIdentityEditing(false));
   const backToTopButton=$('#backToTop');
   function updateBackToTopVisibility(){if(backToTopButton)backToTopButton.hidden=window.scrollY<320;}
   window.addEventListener('scroll',updateBackToTopVisibility,{passive:true});

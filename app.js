@@ -1225,8 +1225,9 @@
   configPanel.querySelector('.form-actions').before($('#removeHeroImage'));
   configPanel.querySelector('.form-actions').before($('#removeVisualBackground'));
   const configSubnav=document.createElement('div');configSubnav.className='config-subtabs';configSubnav.setAttribute('role','tablist');
+  const protectedConfigViews=new Set(['hero','integrations','storage','more']);
   const configSections=[['brand','Marca'],['hero','Imagem do topo'],['categories','Categorias'],['social','Redes sociais'],['integrations','Integrações'],['storage','Contas Google Drive'],['more','Outras opções']];
-  configSubnav.innerHTML=configSections.map(([id,title],index)=>`<button type="button" class="config-subtab${index===0?' active':''}" role="tab" aria-selected="${index===0}" data-config-view="${id}">${title}</button>`).join('');
+  configSubnav.innerHTML=configSections.map(([id,title],index)=>`<button type="button" class="config-subtab${index===0?' active':''}" role="tab" aria-selected="${index===0}" data-config-view="${id}"${protectedConfigViews.has(id)?' hidden':''}>${title}</button>`).join('')+'<button type="button" class="config-subtab config-lock-tab" data-config-unlock aria-pressed="false">🔒 Cadeado</button>';
   const configViews=Object.fromEntries(configSections.map(([id],index)=>{const panel=document.createElement('div');panel.className='config-view form-grid';panel.dataset.configViewPanel=id;panel.hidden=index!==0;return[id,panel];}));
   const configBrandView=configViews.brand;const configMoreView=configViews.more;
   const configFormGrid=configPanel.querySelector('.form-grid');
@@ -1319,6 +1320,28 @@
     workerKey:driveAccountsPanel.querySelector('#driveWorkerKey').value
   }));
   configPanel.querySelector('.form-actions').before(...Object.values(configViews));
+  let protectedConfigOpen=false;
+  const configLockTab=configSubnav.querySelector('[data-config-unlock]');
+  function closeProtectedConfig(){
+    protectedConfigOpen=false;
+    configSubnav.querySelectorAll('[data-config-view]').forEach(tab=>{tab.hidden=protectedConfigViews.has(tab.dataset.configView);});
+    configLockTab.textContent='🔒 Cadeado';
+    configLockTab.setAttribute('aria-pressed','false');
+    const activeView=configSubnav.querySelector('[data-config-view].active')?.dataset.configView;
+    if(protectedConfigViews.has(activeView))configSubnav.querySelector('[data-config-view="brand"]').click();
+  }
+  configLockTab.addEventListener('click',()=>{
+    if(protectedConfigOpen){closeProtectedConfig();return;}
+    const enteredPassword=window.prompt('Digite a senha para abrir as configurações protegidas.');
+    if(enteredPassword===null)return;
+    if(enteredPassword!=='A5515'){toast('Senha incorreta.');return;}
+    protectedConfigOpen=true;
+    configSubnav.querySelectorAll('[data-config-view]').forEach(tab=>{tab.hidden=false;});
+    configLockTab.textContent='🔒 Bloquear';
+    configLockTab.setAttribute('aria-pressed','true');
+    configSubnav.querySelector('[data-config-view="hero"]').click();
+  });
+  adminDialog.addEventListener('close',closeProtectedConfig);
   configSubnav.addEventListener('click',event=>{
     const button=event.target.closest('[data-config-view]');if(!button)return;
     if(button.dataset.configView==='more'||button.dataset.configView==='categories')updateCategoryActionOptions();

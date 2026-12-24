@@ -1317,6 +1317,10 @@
     $('#configFacebook').value=business.socialLinks?.facebook||'';
     $('#configYoutube').value=business.socialLinks?.youtube||'';
     if(!$('#configFooterAddressEnabled'))$('#configFooterSloganHidden').closest('label').insertAdjacentHTML('afterend','<label class="wide"><input id="configFooterAddressEnabled" type="checkbox"> Exibir endereço no rodapé</label><label class="wide"><input id="configFooterPhoneEnabled" type="checkbox"> Exibir telefone no rodapé</label>');
+    const footerPhoneLabel=$('#configFooterPhoneEnabled').closest('label');
+    const hideReadDescriptionLabel=$('#configHideReadDescription').closest('label');
+    if(footerPhoneLabel.parentElement!==configViews.more)configViews.more.append(footerPhoneLabel,hideReadDescriptionLabel);
+    footerPhoneLabel.after(hideReadDescriptionLabel);
     $('#configInstallAppName').value=installAppName;
     
     $('#configMenuTitle').value=visualSettings.menuTitle??visualDefaults.menuTitle;
@@ -1615,47 +1619,6 @@
     visualImageLabel,$('#visualBackgroundOpacity').closest('label'),$('#removeVisualBackground'));
   configViews.more.append(...configViews.hero.children);
   configViews.hero.replaceChildren(heroImageGroup,heroTextGroup,menuTextGroup,pageImageGroup);
-  const shortLinkGroup=makeHeroSettingsGroup('Encurtar link da vitrine');
-  shortLinkGroup.querySelector('.hero-settings-fields').innerHTML='<p class="short-link-help">Cole o endereço público da vitrine e gere um link curto para compartilhar. O encurtamento é feito pelo serviço is.gd.</p><label class="wide">Endereço da vitrine<input id="shortLinkSource" type="url" inputmode="url" autocomplete="url" placeholder="https://..."></label><div class="short-link-actions"><button id="createShortLink" class="primary-button" type="button">Gerar link curto</button><button id="copyShortLink" class="text-button" type="button" hidden>Copiar link</button></div><a id="shortLinkResult" class="short-link-result" target="_blank" rel="noopener" hidden></a><p id="shortLinkStatus" class="short-link-status" role="status" aria-live="polite"></p>';
-  const defaultShortLinkSource=location.protocol==='https:'&&location.hostname.endsWith('github.io')?`${location.origin}${location.pathname}`:'https://franciscoasantos1988.github.io/AssisServi-osDigitais/';
-  shortLinkGroup.querySelector('#shortLinkSource').value=defaultShortLinkSource;
-  function showSavedShortLink(){
-    const saved=String(business.shortUrl||read('saborNordesteBusiness',{}).shortUrl||'').trim();
-    if(!saved)return;
-    const result=shortLinkGroup.querySelector('#shortLinkResult');
-    result.href=saved;result.textContent=saved;result.hidden=false;
-    shortLinkGroup.querySelector('#copyShortLink').hidden=false;
-    shortLinkGroup.querySelector('#shortLinkStatus').textContent='Link curto salvo. O botão Compartilhar vitrine usa este endereço.';
-  }
-  showSavedShortLink();
-  configSubnav.addEventListener('click',event=>{if(event.target.closest('[data-config-view="more"]'))showSavedShortLink();});
-  configViews.more.prepend(shortLinkGroup);
-  shortLinkGroup.querySelector('#createShortLink').addEventListener('click',async()=>{
-    const source=shortLinkGroup.querySelector('#shortLinkSource').value.trim();
-    const status=shortLinkGroup.querySelector('#shortLinkStatus');
-    const result=shortLinkGroup.querySelector('#shortLinkResult');
-    const create=shortLinkGroup.querySelector('#createShortLink');
-    const copy=shortLinkGroup.querySelector('#copyShortLink');
-    result.hidden=true;copy.hidden=true;status.textContent='';
-    try{
-      const parsed=new URL(source);
-      if(parsed.protocol!=='https:')throw new Error('Use o endereço público começando com https://.');
-      create.disabled=true;create.textContent='Gerando link…';
-      const response=await fetch(catalogEndpoint('shortenUrl',{url:parsed.href}),{cache:'no-store'});
-      if(!response.ok)throw new Error('Não foi possível acessar o serviço de encurtamento.');
-      const data=await response.json();
-      if(!data.shortUrl)throw new Error(data.error||'Não foi possível gerar o link curto.');
-      result.href=data.shortUrl;result.textContent=data.shortUrl;result.hidden=false;copy.hidden=false;
-      business={...business,shortUrl:data.shortUrl};localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));
-      status.textContent=await syncToSheet({action:'saveBusiness',business})?'Link curto salvo. O botão Compartilhar vitrine já vai usar este endereço.':'Link curto criado e ativo neste aparelho; a sincronização com a planilha está pendente.';
-    }catch(error){status.textContent=error.message||'Não foi possível gerar o link curto.';}
-    finally{create.disabled=false;create.textContent='Gerar link curto';}
-  });
-  shortLinkGroup.querySelector('#copyShortLink').addEventListener('click',async()=>{
-    const shortUrl=shortLinkGroup.querySelector('#shortLinkResult').href;
-    try{await navigator.clipboard.writeText(shortUrl);shortLinkGroup.querySelector('#shortLinkStatus').textContent='Link copiado.';}
-    catch(error){const field=document.createElement('textarea');field.value=shortUrl;field.setAttribute('readonly','');field.style.position='fixed';field.style.left='-9999px';document.body.append(field);field.select();const copied=document.execCommand('copy');field.remove();shortLinkGroup.querySelector('#shortLinkStatus').textContent=copied?'Link copiado.':'Selecione e copie o link acima.';}
-  });
   const scheduleCategory=$('#scheduleCategory');
   scheduleCategory.innerHTML=fixedCategories.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('');
   function updateCategoryScheduleFields(){const active=scheduleCategory.value==='Especial do dia';$('#specialCategoryFields').hidden=!active;const schedule=categorySchedules[scheduleCategory.value]||{};setSplitDateTime('specialCategoryStart',schedule.start);setSplitDateTime('specialCategoryEnd',schedule.end);}

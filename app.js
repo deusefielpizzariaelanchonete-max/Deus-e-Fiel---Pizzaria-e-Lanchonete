@@ -865,7 +865,8 @@
       button.classList.toggle('active',active);
       button.setAttribute('aria-selected',String(active));
     });
-    if(showProducts)renderAdmin();
+    if(showProducts){adminDialog.scrollTop=0;renderAdmin();}
+    updateAdminBackToTop();
   }
   dishAdminTabs.setAttribute('role','tablist');
   dishAdminTabs.querySelectorAll('[data-dish-view]').forEach(button=>{button.setAttribute('role','tab');button.setAttribute('aria-selected',String(button.dataset.dishView==='form'));button.addEventListener('click',()=>setDishAdminView(button.dataset.dishView));});
@@ -882,6 +883,19 @@
   $('#adminDishSearch').addEventListener('input',renderAdmin);
   function openAdmin(){renderAdmin();$('#adminDialog').showModal();void migrateLegacyCatalogPhotos();}
   const adminDialog = $('#adminDialog');
+  const adminBackToTop=document.createElement('button');
+  adminBackToTop.type='button';
+  adminBackToTop.className='admin-back-to-top';
+  adminBackToTop.setAttribute('aria-label','Voltar ao topo dos produtos cadastrados');
+  adminBackToTop.title='Voltar ao topo';
+  adminBackToTop.innerHTML='<span aria-hidden="true">↑</span>';
+  adminBackToTop.hidden=true;
+  adminDialog.append(adminBackToTop);
+  function updateAdminBackToTop(){adminBackToTop.hidden=!adminDialog.open||dishProductsView.hidden||adminDialog.scrollTop<180;}
+  adminDialog.addEventListener('scroll',updateAdminBackToTop,{passive:true});
+  adminDialog.addEventListener('close',updateAdminBackToTop);
+  dishAdminTabs.addEventListener('click',()=>requestAnimationFrame(updateAdminBackToTop));
+  adminBackToTop.addEventListener('click',()=>adminDialog.scrollTo({top:0,behavior:'smooth'}));
   const enhanceAdminVoiceFields = () => {
     adminDialog.querySelectorAll('.admin-panel:not(#panel-visual) input[type="color"], .admin-panel:not(#panel-visual) textarea:disabled').forEach(field => {
       if (field.dataset.voiceReady) return;

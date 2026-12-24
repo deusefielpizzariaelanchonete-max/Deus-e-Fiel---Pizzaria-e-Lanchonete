@@ -121,10 +121,10 @@
     container.hidden=!links;
   }
   // Keep the saved WhatsApp cover from the catalog settings when one exists.
-  const defaultOgImage = new URL('capa-compartilhamento.jpg', location.href).href;
-  const legacyOgControls=document.createElement('div');legacyOgControls.className='og-settings';legacyOgControls.innerHTML='<h3>Capa do link compartilhado</h3><p>A capa é o arquivo <strong>capa-compartilhamento.jpg</strong> na raiz do projeto. Para trocar, substitua esse JPEG e publique o projeto. O WhatsApp usa a imagem publicada no link.</p><div class="og-preview"><img id="ogImagePreview" alt="Imagem da prévia de divulgação"><span id="ogPreviewEmpty" hidden>Imagem indisponível</span><b id="ogTitlePreview"></b></div><details><summary>Trocar o ícone do site</summary><p>Substitua <strong>icon.ico</strong> na raiz do projeto e publique o site.</p></details>';$('#identityForm').append(legacyOgControls);
+  const defaultOgImage = document.querySelector('meta[property="og:image"]')?.content || new URL('capa-compartilhamento-v2.jpg', location.href).href;
+  const legacyOgControls=document.createElement('div');legacyOgControls.className='og-settings';legacyOgControls.innerHTML='<h3>Capa do link compartilhado</h3><p>Escolha aqui a foto que aparece quando você compartilha a vitrine. Toque em salvar para guardar a imagem.</p><div class="og-preview"><img id="ogImagePreview" alt="Imagem da prévia de divulgação"><span id="ogPreviewEmpty" hidden>Imagem indisponível</span><b id="ogTitlePreview"></b></div><label>Escolher imagem<input id="shareCoverFile" type="file" accept="image/*"></label><button class="primary-button" id="saveShareCover" type="button">Salvar capa</button><p id="shareCoverStatus" role="status" aria-live="polite"></p><details><summary>Trocar o ícone do site</summary><p>Substitua <strong>icon.ico</strong> na raiz do projeto e publique o site.</p></details>';$('#identityForm').append(legacyOgControls);
   function applyOgPreview() {
-    const normalized = defaultOgImage;
+    const normalized = business.ogImage || defaultOgImage;
     const imageMeta = document.querySelector('meta[property="og:image"]');
     const secureMeta = document.querySelector('meta[property="og:image:secure_url"]');
     const titleMeta = document.querySelector('meta[property="og:title"]');
@@ -1014,6 +1014,7 @@
   const heroPositionControl=document.createElement('div');heroPositionControl.className='hero-position-control wide';heroPositionControl.innerHTML='Mover imagem principal<div class="hero-crop-control"><input id="heroPositionX" type="hidden" value="50"><input id="heroPosition" type="hidden" value="50"><div class="hero-image-adjust-row"><button type="button" class="hero-auto-fit" data-hero-fit aria-label="Ajustar imagem automaticamente ao topo" title="Ajustar automaticamente ao tamanho do topo">Ajustar<br>automático</button><button type="button" class="hero-auto-fit" data-hero-stretch aria-label="Esticar imagem para preencher o topo" title="Esticar imagem até preencher o topo">Esticar<br>imagem</button><div class="hero-zoom-buttons" role="group" aria-label="Ajustar tamanho da imagem"><button type="button" data-hero-zoom="-10" aria-label="Diminuir imagem">−</button><button type="button" data-hero-zoom="10" aria-label="Aumentar imagem">+</button></div></div><label class="hero-zoom-control">Aproximar / afastar<input id="heroZoom" type="range" min="100" max="200" value="100"></label><small id="heroPositionValue">Centro · zoom 100%</small></div>';
   $('#editHeroImage').closest('label').after(heroPositionControl);
   let heroImageDraft='';
+  let heroBackgroundDraft='';
   let heroImageEditPending=false;
   const heroEditPreview=document.createElement('div');
   heroEditPreview.className='hero-edit-preview wide';
@@ -1029,7 +1030,7 @@
     image.style.objectFit=business.heroFit==='fill'?'fill':'cover';
     image.style.opacity=String((100-Number($('#heroTransparency').value||0))/100);
     const previewBackground=$('#heroEditBackgroundImage');
-    const backgroundSource=business.heroBackgroundImage||'';
+    const backgroundSource=heroBackgroundDraft||business.heroBackgroundImage||'';
     previewBackground.hidden=!backgroundSource;
     if(backgroundSource&&previewBackground.getAttribute('src')!==backgroundSource)previewBackground.src=backgroundSource;
     previewBackground.style.opacity=String((100-Number($('#heroBackgroundOpacity')?.value||0))/100);
@@ -1199,6 +1200,44 @@
   configViews.hero.append($('#removeHeroImage'));
   configViews.hero.append($('#removeVisualBackground'));
   configViews.integrations.append(legacyOgControls);
+  legacyOgControls.querySelector('#saveShareCover').addEventListener('click',async()=>{
+    const file=legacyOgControls.querySelector('#shareCoverFile').files[0];
+    const status=legacyOgControls.querySelector('#shareCoverStatus');
+    if(!file){status.textContent='Escolha uma imagem primeiro.';return;}
+    if(file.size>12*1024*1024){status.textContent='Escolha uma imagem de até 12 MB.';return;}
+    let managerKey='';
+    const button=legacyOgControls.querySelector('#saveShareCover');button.disabled=true;status.textContent='Salvando a imagem…';
+    try{
+      const publication=await fetch(catalogEndpoint('coverPublicationStatus'),{cache:'no-store'}).then(response=>response.json());
+      if(publication.configured){
+        managerKey=driveAccountsPanel.querySelector('#driveManagerKey').value.trim()||sessionStorage.getItem('assisCoverManagerKey')||'';
+        if(!managerKey){managerKey=window.prompt('Digite a chave de gerenciamento do Google Drive para salvar a capa.');if(managerKey===null){status.textContent='Ação cancelada.';return;}managerKey=managerKey.trim();}
+        if(!managerKey){status.textContent='Informe a chave de gerenciamento.';return;}
+        sessionStorage.setItem('assisCoverManagerKey',managerKey);
+      }
+      const image=await compactImage(file,1200,0.88,{width:1200,height:630});
+      // Keep a local copy for the native share sheet, which cannot fetch every Drive URL due to CORS.
+      localStorage.setItem('assisShareCoverData',image);
+      const revision='cover_'+Date.now()+'_'+Math.random().toString(36).slice(2);
+      await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'saveWhatsAppCover',revision,image,managerKey})});
+      let result;
+      for(let attempt=0;attempt<60;attempt++){
+        const response=await fetch(catalogEndpoint('catalogStatus',{revision}),{cache:'no-store'});
+        if(!response.ok)throw new Error('Não foi possível confirmar o salvamento.');
+        result=await response.json();
+        if(result.status==='ok'||result.status==='error'||result.status==='invalid')break;
+        await new Promise(resolve=>setTimeout(resolve,500));
+      }
+      if(result?.status!=='ok')throw new Error(result?.message||'A planilha não confirmou o salvamento.');
+      business={...business,ogImage:result.imageUrl};
+      if(result.imageVersion){business.ogImageVersion=result.imageVersion;localStorage.setItem('assisShareCoverDataVersion',result.imageVersion);}
+      localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));
+      applyOgPreview();
+      status.textContent=result.githubAuto?'Capa salva e publicada. Use “Compartilhar vitrine” para enviar o link atualizado.':'Capa salva no Google Drive. A atualização da prévia do WhatsApp não está ativada.';
+      legacyOgControls.querySelector('#shareCoverFile').value='';
+    }catch(error){console.error('Não foi possível salvar a capa do link:',error);status.textContent=error.message||'Não foi possível salvar a imagem.';}
+    finally{button.disabled=false;}
+  });
   const driveAccountsPanel=document.createElement('section');
   driveAccountsPanel.className='drive-accounts wide';
   driveAccountsPanel.innerHTML='<h3>Contas Google Drive</h3><p>As novas fotos usam a conta preferida. Quando ela fica sem espaço, o sistema tenta a próxima conta ativa. Fotos antigas continuam na conta original.</p><div id="driveAccountsList" aria-live="polite"></div><label>Chave de gerenciamento<input id="driveManagerKey" type="password" autocomplete="off"></label><label>Nome da conta adicional<input id="driveAccountName" maxlength="60" placeholder="Ex.: Drive 2"></label><label>URL do aplicativo da Web da conta adicional<input id="driveAccountUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"></label><label>Chave de conexão da conta adicional<input id="driveWorkerKey" type="password" autocomplete="off"></label><button type="button" class="text-button" id="addDriveAccount">Conectar conta Google Drive</button><p id="driveAccountsNotice" role="status" aria-live="polite" hidden></p><details><summary>Como conectar outra conta</summary><ol><li>Na conta principal, atualize e publique o script.txt. Execute initializeDriveManager e copie a chave do registro.</li><li>Na conta adicional, crie um projeto Apps Script e cole o conteúdo de <a href="drive-conta-adicional.txt" target="_blank" rel="noopener">drive-conta-adicional.txt</a>.</li><li>Execute initializeDriveWorker e copie a chave do registro. Publique como aplicativo da Web executado como você.</li><li>Copie a URL publicada terminada em /exec. Preencha os campos acima e clique em Conectar conta Google Drive.</li></ol></details>';
@@ -1686,16 +1725,38 @@
   $('#addToCart').addEventListener('click',()=>{const dish=dishes.find(item=>item.id===selectedDishId);if(!dish)return;if(!isSpecialCategory(dish.category)&&!isBusinessOpen()){renderBusinessHours();toast('A solicitação fica disponível durante o horário de funcionamento.');return;}if(!isDishAvailable(dish)){render();$('#foodDialog').close();toast('Este Especial do dia está fora do período programado.');return;}const preference=$('#productPreference').value.trim();const existing=cart.find(item=>item.id===dish.id&&item.preference===preference);if(existing)existing.quantity++;else cart.push({id:dish.id,name:dish.name,price:Number(dish.price),quantity:1,preference});renderCart();$('#foodDialog').close();$('#cartDialog').showModal();});
   $('#shareLaunch').addEventListener('click',async()=>{
     const sharedUrl=new URL(location.href);
-    const shareData={title:business.name||document.title,text:business.shareText||'Confira a vitrine de Assis Serviços Digitais',url:sharedUrl.href};
+    if(business.ogImageVersion)sharedUrl.searchParams.set('capa',business.ogImageVersion);
+    const savedShortUrl=String(business.shortUrl||read('saborNordesteBusiness',{}).shortUrl||'').trim();
+    const shareData={title:business.name||document.title,text:business.shareText||'Confira a vitrine de Assis Serviços Digitais',url:savedShortUrl||sharedUrl.href};
     if(navigator.share){
-      try{
-        const response=await fetch(defaultOgImage,{cache:'no-store'});
-        if(response.ok){
-          const coverFile=new File([await response.blob()],'capa-compartilhamento.jpg',{type:'image/jpeg'});
+      const localCover=business.ogImageVersion&&localStorage.getItem('assisShareCoverDataVersion')===business.ogImageVersion?localStorage.getItem('assisShareCoverData'):'';
+      const coverUrl=localCover||business.ogImage||business.heroImage||defaultOgImage;
+      if(coverUrl&&window.File&&navigator.canShare){
+        try{
+          let imageData=coverUrl;
+          const driveId=driveImageId(coverUrl);
+          if(driveId){
+            imageData=driveImageCache.get(driveId)||await readDrivePhoto(driveId);
+            if(!imageData?.startsWith('data:image/')){
+              const driveResponse=await fetch(catalogEndpoint('catalogImage',{fileId:driveId}),{cache:'no-store'});
+              if(!driveResponse.ok)throw new Error('Falha ao carregar foto do Drive');
+              const result=await driveResponse.json();
+              imageData=result.data;
+              if(!imageData?.startsWith('data:image/'))throw new Error('Foto do Drive indisponível');
+              void writeDrivePhoto(driveId,imageData);
+              driveImageCache.set(driveId,imageData);
+            }
+          }
+          const response=imageData.startsWith('data:image/')?await fetch(imageData):await fetch(imageData,{mode:'cors',cache:'force-cache'});
+          if(!response.ok)throw new Error('Não foi possível carregar a capa salva.');
+          const blob=await response.blob();
+          const mime=blob.type||'image/jpeg';
+          const extension=mime==='image/png'?'png':mime==='image/webp'?'webp':'jpg';
+          const coverFile=new File([blob],`capa-vitrine.${extension}`,{type:mime});
           const withCover={...shareData,files:[coverFile]};
-          if(navigator.canShare?.(withCover)){await navigator.share(withCover);return;}
-        }
-      }catch(error){if(error.name==='AbortError')return;console.warn('Não foi possível anexar a capa JPEG; compartilhando o link da vitrine.',error);}
+          if(navigator.canShare(withCover)){await navigator.share(withCover);return;}
+        }catch(error){if(error.name==='AbortError')return;console.warn('Não foi possível anexar a capa salva; compartilhando o link da vitrine.',error);}
+      }
       if(!navigator.canShare||navigator.canShare(shareData)){
         try{await navigator.share(shareData);return;}catch(error){if(error.name==='AbortError')return;console.warn('O compartilhamento nativo não ficou disponível; oferecendo cópia do link.',error);}
       }
@@ -1706,9 +1767,6 @@
       const copied=document.execCommand('copy');field.remove();if(copied){toast('Link da vitrine copiado!');return;}
     }catch(error){console.warn('A cópia automática do link não ficou disponível.',error);}
     window.prompt('Copie o link da vitrine para compartilhar:',shareData.url);
-  });
-  $('.admin-tabs [data-tab="identity"]').addEventListener('click',()=>{
-    $('#editShareText').value=business.shareText||'Confira a vitrine de Assis Serviços Digitais';
   });
   const backToTopButton=$('#backToTop');
   function updateBackToTopVisibility(){if(backToTopButton)backToTopButton.hidden=window.scrollY<320;}

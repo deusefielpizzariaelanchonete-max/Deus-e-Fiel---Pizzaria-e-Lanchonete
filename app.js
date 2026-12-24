@@ -1532,20 +1532,36 @@
     }
   });
   function isCategoryActionHidden(categoryName,action){
-    return Boolean(visualSettings.categoryHiddenActions?.[normalizeCategory(categoryName)]?.[action]);
+    return Boolean(visualSettings.allCategoriesHiddenActions?.[action]||visualSettings.categoryHiddenActions?.[normalizeCategory(categoryName)]?.[action]);
   }
   const categoryActionSettings=document.createElement('section');
   categoryActionSettings.className='category-action-settings';
-  categoryActionSettings.innerHTML='<h3>Botões por categoria</h3><p>Escolha a categoria e marque os botões que deseja ocultar na janela de detalhes.</p><label>Categoria<select id="actionCategory"></select></label><div class="category-action-toggles"></div>';
+  categoryActionSettings.innerHTML='<h3>Botões por categoria</h3><p>As opções gerais valem para todas as categorias, inclusive as criadas depois. Ao desmarcar, voltam a valer as escolhas individuais.</p><h4>Ocultar em todas as categorias</h4><div class="category-action-toggles global-category-action-toggles"></div><label>Configuração individual por categoria<select id="actionCategory"></select></label><div class="category-action-toggles"></div>';
   categoryTools.append(categoryActionSettings);
   const actionCategorySelect=categoryActionSettings.querySelector('select');
-  const actionToggles=categoryActionSettings.querySelector('.category-action-toggles');
-  for(const [key,title] of [
+  const actionToggles=categoryActionSettings.querySelector('.category-action-toggles:not(.global-category-action-toggles)');
+  const globalActionToggles=categoryActionSettings.querySelector('.global-category-action-toggles');
+  const categoryActions=[
     ['add','Enviar para o carrinho'],
     ['whatsapp','Perguntar pelo WhatsApp'],
     ['buy','Comprar agora'],
     ['preference','Preferência']
-  ]){
+  ];
+  for(const [key,title] of categoryActions){
+    const label=document.createElement('label');
+    const input=document.createElement('input');
+    input.type='checkbox';
+    input.dataset.globalAction=key;
+    input.checked=Boolean(visualSettings.allCategoriesHiddenActions?.[key]);
+    label.append(input,document.createTextNode(`Ocultar ${title} em todas as categorias`));
+    globalActionToggles.append(label);
+    input.addEventListener('change',()=>{
+      visualSettings.allCategoriesHiddenActions={...visualSettings.allCategoriesHiddenActions,[key]:input.checked};
+      persistVisualSettings();
+      updateCategoryActionToggles();
+    });
+  }
+  for(const [key,title] of categoryActions){
     const label=document.createElement('label');
     const input=document.createElement('input');
     input.type='checkbox';
@@ -1563,7 +1579,7 @@
   }
   function updateCategoryActionToggles(){
     actionToggles.querySelectorAll('input').forEach(input=>{
-      input.checked=isCategoryActionHidden(actionCategorySelect.value,input.dataset.action);
+      input.checked=Boolean(visualSettings.categoryHiddenActions?.[normalizeCategory(actionCategorySelect.value)]?.[input.dataset.action]);
     });
   }
   function updateCategoryActionOptions(){

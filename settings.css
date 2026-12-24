@@ -150,8 +150,9 @@ footer,footer p{color:var(--visual-footer-text,#765f50)}
 .brand-appearance-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .category-action-settings{margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px}
 .category-action-settings h3{font-size:14px;margin:0 0 5px;color:var(--green)}
+.category-action-settings h4{margin:12px 0 6px;color:var(--green);font:700 11px var(--sans)}
 .category-action-settings p{font-size:11px;color:var(--muted);margin:0 0 8px}
-.category-action-toggles{display:grid;gap:6px}
+.category-action-toggles{display:grid;gap:6px;margin-bottom:12px}
 .category-action-toggles label{display:flex;align-items:center;gap:8px;margin:0;padding:5px 0;font-size:12px}
 .category-action-toggles input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--green)}
 .hero-settings-fields .config-title-row{

@@ -61,13 +61,14 @@ body{background:var(--visual-page,#e9e3d9)}.menu-shell{position:relative;isolati
 .menu-shell::before{background-position:var(--visual-bg-x,50%) var(--visual-bg-y,50%);background-size:var(--visual-bg-size,100%) auto}.visual-background-preview{height:155px;border:1px dashed #b9bdb2;border-radius:9px;background-color:#f0eee7;background-position:50% 50%;background-size:100% auto;background-repeat:no-repeat;touch-action:none;cursor:grab}.visual-background-preview:active{cursor:grabbing}
 .food-card{position:relative;isolation:isolate;background:var(--paper)}
 .food-card .food-info{position:relative;z-index:1;background:var(--paper);color:#171717}
-#foodDialog .dialog-body::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background-image:var(--visual-background,none);background-position:var(--visual-bg-x,50%) var(--visual-bg-y,50%);background-size:cover;background-repeat:no-repeat;opacity:var(--visual-opacity,.35)}
 .food-card>*{position:relative;z-index:1}
 .food-card .food-info>*{position:relative;z-index:1;color:#171717}
 .food-card .food-info .food-category,.food-card .food-info .food-name,.food-card .food-info .food-price{color:#111!important}
-#foodDialog .dialog-body{position:relative;isolation:isolate;background:color-mix(in srgb,var(--paper) 78%,transparent);color:#171717}
+#foodDialog{background:#eeeeee}
+#foodDialog .dialog-body{position:relative;background:#eeeeee;color:#171717}
 #foodDialog .dialog-body>*{position:relative;z-index:1}
 #foodDialog #detailCategory,#foodDialog #detailDescription,#foodDialog #detailIngredients,#foodDialog .ingredients>span,#foodDialog #detailPrice,#foodDialog .food-dialog-title h2{color:#111!important}
+#foodDialog #detailDescription,#foodDialog #detailIngredients{font-weight:700}
 .hero-visual-background{position:absolute;inset:0;z-index:2;pointer-events:none;background-image:var(--visual-background,none);background-position:var(--visual-bg-x,50%) var(--visual-bg-y,50%);background-size:cover;background-repeat:no-repeat;opacity:var(--visual-opacity,.35)}
 .special-feature{isolation:isolate}
 .special-feature{border:4px solid #000}

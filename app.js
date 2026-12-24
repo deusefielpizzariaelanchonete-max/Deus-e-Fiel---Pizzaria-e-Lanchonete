@@ -1179,7 +1179,7 @@
   configPanel.querySelector('.form-actions').before($('#removeHeroImage'));
   configPanel.querySelector('.form-actions').before($('#removeVisualBackground'));
   const configSubnav=document.createElement('div');configSubnav.className='config-subtabs';configSubnav.setAttribute('role','tablist');
-  const configSections=[['brand','Marca'],['hero','Imagem do topo'],['social','Redes sociais'],['integrations','Integrações'],['storage','Contas Google Drive'],['more','Outras opções']];
+  const configSections=[['brand','Marca'],['hero','Imagem do topo'],['categories','Categorias'],['social','Redes sociais'],['integrations','Integrações'],['storage','Contas Google Drive'],['more','Outras opções']];
   configSubnav.innerHTML=configSections.map(([id,title],index)=>`<button type="button" class="config-subtab${index===0?' active':''}" role="tab" aria-selected="${index===0}" data-config-view="${id}">${title}</button>`).join('');
   const configViews=Object.fromEntries(configSections.map(([id],index)=>{const panel=document.createElement('div');panel.className='config-view form-grid';panel.dataset.configViewPanel=id;panel.hidden=index!==0;return[id,panel];}));
   const configBrandView=configViews.brand;const configMoreView=configViews.more;
@@ -1275,7 +1275,7 @@
   configPanel.querySelector('.form-actions').before(...Object.values(configViews));
   configSubnav.addEventListener('click',event=>{
     const button=event.target.closest('[data-config-view]');if(!button)return;
-    if(button.dataset.configView==='more')updateCategoryActionOptions();
+    if(button.dataset.configView==='more'||button.dataset.configView==='categories')updateCategoryActionOptions();
     if(button.dataset.configView==='storage')void refreshDriveAccounts();
     configSubnav.querySelectorAll('[data-config-view]').forEach(tab=>{const active=tab===button;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});
     configPanel.querySelectorAll('[data-config-view-panel]').forEach(panel=>{panel.hidden=panel.dataset.configViewPanel!==button.dataset.configView;});
@@ -1464,7 +1464,7 @@
   const dishSchedule=document.createElement('div');dishSchedule.id='dishSpecialSchedule';dishSchedule.className='dish-special-schedule wide';dishSchedule.hidden=true;dishSchedule.innerHTML='<p>O período é opcional. Se informar início e fim, o item ficará indisponível fora desse intervalo.</p><fieldset class="schedule-point"><legend>Disponível a partir de</legend><label>Data<input id="dishSpecialStartDate" type="date"></label><label>Hora<input id="dishSpecialStartTime" type="time"></label></fieldset><fieldset class="schedule-point"><legend>Disponível até</legend><label>Data<input id="dishSpecialEndDate" type="date"></label><label>Hora<input id="dishSpecialEndTime" type="time"></label></fieldset>';$('#dishCategory').closest('label').after(dishSchedule);
   $('#dishForm').addEventListener('submit',event=>{if($('#dishCategory').value!=='Especial do dia')return;const start=getSplitDateTime('dishSpecialStart'),end=getSplitDateTime('dishSpecialEnd');if(!start&&!end)return;if(!start||!end||new Date(end)<=new Date(start)){event.preventDefault();event.stopImmediatePropagation();toast('Preencha o início e o fim do período, com o fim depois do início.');}},true);
   const categoryTools=document.createElement('div');categoryTools.className='category-tools';categoryTools.innerHTML='<form id="categoryForm"><label for="newCategory">Criar categoria</label><div><input id="newCategory" maxlength="30" placeholder="Ex.: Combos" required><button class="primary-button" type="submit">Adicionar</button></div><div id="categoryManager" class="category-manager"></div></form><section class="special-category-settings"><label for="scheduleCategory">Configurar período da categoria</label><select id="scheduleCategory"></select><div id="specialCategoryFields" hidden><p>Defina quando “Especial do dia” ficará visível na vitrine.</p><fieldset class="schedule-point"><legend>Início</legend><label>Data<input id="specialCategoryStartDate" type="date"></label><label>Hora<input id="specialCategoryStartTime" type="time"></label></fieldset><fieldset class="schedule-point"><legend>Fim</legend><label>Data<input id="specialCategoryEndDate" type="date"></label><label>Hora<input id="specialCategoryEndTime" type="time"></label></fieldset><button id="saveCategorySchedule" class="primary-button" type="button">Salvar período</button><button id="clearCategorySchedule" class="text-button" type="button">Remover período</button></div></section>';
-  configViews.more.append(categoryTools);
+  configViews.categories.append(categoryTools);
   const platformReset=document.createElement('section');
   platformReset.className='platform-reset';
   platformReset.innerHTML='<h3>Zerar plataforma</h3><p>Apaga os produtos, as configurações e as fotos das pastas Fotos do catalogo conectadas. Desconecta as contas adicionais e desativa o Drive principal. Os arquivos estáticos do site, como a capa de compartilhamento e icon.ico, ficam no projeto.</p><button id="resetPlatform" class="danger-button" type="button">Zerar sistema e contas do Google Drive</button>';
@@ -1581,7 +1581,7 @@
   }
   showSavedShortLink();
   configSubnav.addEventListener('click',event=>{if(event.target.closest('[data-config-view="more"]'))showSavedShortLink();});
-  configViews.more.insertBefore(shortLinkGroup,categoryTools);
+  configViews.more.prepend(shortLinkGroup);
   shortLinkGroup.querySelector('#createShortLink').addEventListener('click',async()=>{
     const source=shortLinkGroup.querySelector('#shortLinkSource').value.trim();
     const status=shortLinkGroup.querySelector('#shortLinkStatus');

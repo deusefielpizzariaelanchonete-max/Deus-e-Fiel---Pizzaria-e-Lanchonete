@@ -121,10 +121,10 @@
     container.hidden=!links;
   }
   // Keep the saved WhatsApp cover from the catalog settings when one exists.
-  const defaultOgImage = document.querySelector('meta[property="og:image"]')?.content || new URL('capa-compartilhamento-v2.jpg', location.href).href;
-  const legacyOgControls=document.createElement('div');legacyOgControls.className='og-settings';legacyOgControls.innerHTML='<h3>Capa do link compartilhado</h3><p>Escolha aqui a foto que aparece quando você compartilha a vitrine. Toque em salvar para guardar a imagem.</p><div class="og-preview"><img id="ogImagePreview" alt="Imagem da prévia de divulgação"><span id="ogPreviewEmpty" hidden>Imagem indisponível</span><b id="ogTitlePreview"></b></div><label>Escolher imagem<input id="shareCoverFile" type="file" accept="image/*"></label><button class="primary-button" id="saveShareCover" type="button">Salvar capa</button><p id="shareCoverStatus" role="status" aria-live="polite"></p><details><summary>Trocar o ícone do site</summary><p>Substitua <strong>icon.ico</strong> na raiz do projeto e publique o site.</p></details>';$('#identityForm').append(legacyOgControls);
+  const defaultOgImage = new URL('capa-compartilhamento.jpg', location.href).href;
+  const legacyOgControls=document.createElement('div');legacyOgControls.className='og-settings';legacyOgControls.innerHTML='<h3>Capa do link compartilhado</h3><p>A capa é o arquivo <strong>capa-compartilhamento.jpg</strong> na raiz do projeto. Para trocar, substitua esse JPEG e publique o projeto. O WhatsApp usa a imagem publicada no link.</p><div class="og-preview"><img id="ogImagePreview" alt="Imagem da prévia de divulgação"><span id="ogPreviewEmpty" hidden>Imagem indisponível</span><b id="ogTitlePreview"></b></div><details><summary>Trocar o ícone do site</summary><p>Substitua <strong>icon.ico</strong> na raiz do projeto e publique o site.</p></details>';$('#identityForm').append(legacyOgControls);
   function applyOgPreview() {
-    const normalized = business.ogImage || defaultOgImage;
+    const normalized = defaultOgImage;
     const imageMeta = document.querySelector('meta[property="og:image"]');
     const secureMeta = document.querySelector('meta[property="og:image:secure_url"]');
     const titleMeta = document.querySelector('meta[property="og:title"]');
@@ -627,11 +627,17 @@
       const hours=business.weeklyHours?.[row.dataset.day] ?? {openTime:business.openTime,closeTime:business.closeTime};
       const closed=row.querySelector('[data-closed]');
       closed.checked=Boolean(hours.closed);
-      const opening=row.querySelector('[data-open]'),closing=row.querySelector('[data-close]');
+      const opening=row.querySelector('[data-open]'),closing=row.querySelector('[data-close-time]');
       opening.value=hours.openTime||'';closing.value=hours.closeTime||'';
       [opening,closing].forEach(input=>{input.disabled=closed.checked;input.required=!closed.checked;});
     });
   }
+  $('#weeklyHours').addEventListener('click',event=>{
+    const input=event.target.closest('[data-close-time]');
+    if(!input||input.disabled)return;
+    input.scrollIntoView({block:'center',inline:'nearest',behavior:'auto'});
+    try{input.showPicker?.();}catch(error){/* O navegador pode abrir o seletor nativamente. */}
+  });
   $('#weeklyHours').addEventListener('change',event=>{
     if(!event.target.matches('[data-closed]'))return;
     event.target.closest('[data-day]').querySelectorAll('input[type="time"]').forEach(input=>{input.disabled=event.target.checked;input.required=!event.target.checked;});
@@ -740,7 +746,7 @@
     $('#detailName').textContent=dish.name;
 
     $('#detailDescription').textContent=dish.description||'';
-    readDescriptionButton.hidden=!(dish.description?.trim()||dish.ingredients?.trim());
+    readDescriptionButton.hidden=Boolean(visualSettings.hideReadDescription)||!(dish.description?.trim()||dish.ingredients?.trim());
     $('#detailIngredients').textContent=dish.ingredients;
     $('#productPreference').value='';
     $('#productPreferencePanel').hidden=true;
@@ -1014,7 +1020,6 @@
   const heroPositionControl=document.createElement('div');heroPositionControl.className='hero-position-control wide';heroPositionControl.innerHTML='Mover imagem principal<div class="hero-crop-control"><input id="heroPositionX" type="hidden" value="50"><input id="heroPosition" type="hidden" value="50"><div class="hero-image-adjust-row"><button type="button" class="hero-auto-fit" data-hero-fit aria-label="Ajustar imagem automaticamente ao topo" title="Ajustar automaticamente ao tamanho do topo">Ajustar<br>automático</button><button type="button" class="hero-auto-fit" data-hero-stretch aria-label="Esticar imagem para preencher o topo" title="Esticar imagem até preencher o topo">Esticar<br>imagem</button><div class="hero-zoom-buttons" role="group" aria-label="Ajustar tamanho da imagem"><button type="button" data-hero-zoom="-10" aria-label="Diminuir imagem">−</button><button type="button" data-hero-zoom="10" aria-label="Aumentar imagem">+</button></div></div><label class="hero-zoom-control">Aproximar / afastar<input id="heroZoom" type="range" min="100" max="200" value="100"></label><small id="heroPositionValue">Centro · zoom 100%</small></div>';
   $('#editHeroImage').closest('label').after(heroPositionControl);
   let heroImageDraft='';
-  let heroBackgroundDraft='';
   let heroImageEditPending=false;
   const heroEditPreview=document.createElement('div');
   heroEditPreview.className='hero-edit-preview wide';
@@ -1030,7 +1035,7 @@
     image.style.objectFit=business.heroFit==='fill'?'fill':'cover';
     image.style.opacity=String((100-Number($('#heroTransparency').value||0))/100);
     const previewBackground=$('#heroEditBackgroundImage');
-    const backgroundSource=heroBackgroundDraft||business.heroBackgroundImage||'';
+    const backgroundSource=business.heroBackgroundImage||'';
     previewBackground.hidden=!backgroundSource;
     if(backgroundSource&&previewBackground.getAttribute('src')!==backgroundSource)previewBackground.src=backgroundSource;
     previewBackground.style.opacity=String((100-Number($('#heroBackgroundOpacity')?.value||0))/100);
@@ -1123,7 +1128,7 @@
     $('#heroPosition').value=String(Math.min(100,Math.max(0,Number($('#heroPosition').value)+delta[1])));
     $('#heroPositionX').dispatchEvent(new Event('input',{bubbles:true}));
   });
-  const visualDefaults={page:'#f4ead8',heroText:'#fffaf0',sectionText:'#39231d',productText:'#39231d',footerText:'#765f50',footerContactTextColor:'#000000',footerContactFont:'Georgia',footerShadowColor:'#a83220',button:'#a83220',backgroundImage:'',opacity:35,bgX:50,bgY:50,bgSize:100,headingFont:'Georgia',bodyFont:'Arial',productFont:'Georgia',specificationsTitle:'Especificações',menuTitle:'Nossa vitrine',menuTitleHidden:false,menuEyebrow:'PRODUTOS E SERVIÇOS',menuEyebrowHidden:false,heroEyebrowHidden:false,footerSloganHidden:false,cartEnabled:true};
+  const visualDefaults={page:'#f4ead8',heroText:'#fffaf0',sectionText:'#39231d',productText:'#39231d',footerText:'#765f50',footerContactTextColor:'#000000',footerContactFont:'Georgia',footerShadowColor:'#a83220',button:'#a83220',backgroundImage:'',opacity:35,bgX:50,bgY:50,bgSize:100,headingFont:'Georgia',bodyFont:'Arial',productFont:'Georgia',specificationsTitle:'Especificações',hideReadDescription:false,menuTitle:'Nossa vitrine',menuTitleHidden:false,menuEyebrow:'PRODUTOS E SERVIÇOS',menuEyebrowHidden:false,heroEyebrowHidden:false,footerSloganHidden:false,cartEnabled:true};
   visualDefaults.heroTextBorder='#172343';
   visualDefaults.heroTextBorderWidth=1;
   visualDefaults.heroTextX=0;
@@ -1150,6 +1155,7 @@
   $('#panel-security').before(visualPanel);
   const configButton=document.createElement('button');configButton.type='button';configButton.className='tab';configButton.dataset.tab='config';configButton.textContent='Config';$('.admin-tabs').append(configButton);
   const configPanel=document.createElement('section');configPanel.className='admin-panel';configPanel.id='panel-config';configPanel.hidden=true;configPanel.innerHTML='<form id="configForm"><p>Configure os textos exibidos nas seções da vitrine.</p><div class="form-grid"><label class="wide">Título do cardápio na tela inicial<input id="configMenuTitle" type="text" maxlength="60" placeholder="Ex.: Nosso cardápio"></label><label class="wide"><input id="configMenuTitleHidden" type="checkbox"> Ocultar “Nosso cardápio” na tela inicial</label><label class="wide">Texto superior do cardápio<input id="configMenuEyebrow" type="text" maxlength="60" placeholder="Ex.: PIZZAS ARTESANAIS"></label><label class="wide"><input id="configMenuEyebrowHidden" type="checkbox"> Ocultar “PIZZAS ARTESANAIS” na tela inicial</label><label class="wide">Título da seção de especificações<input id="configSpecificationsTitle" type="text" placeholder="Ex.: Ingredientes"></label><label>Cor de fundo da página<input id="configPageColor" type="color"></label></div><div class="form-actions"><button class="primary-button">Salvar configurações <span>✓</span></button></div></form>';$('#panel-security').after(configPanel);
+  configPanel.querySelector('#configSpecificationsTitle').closest('label').insertAdjacentHTML('afterend','<label class="wide"><input id="configHideReadDescription" type="checkbox"> Ocultar botão “Ouvir descrição e especificações”</label>');
   configPanel.querySelector('#configMenuEyebrowHidden').closest('label').insertAdjacentHTML('afterend','<label class="wide"><input id="configFooterSloganHidden" type="checkbox"> Ocultar “Sua ideia impressa com capricho” no rodapé</label>');
   configPanel.querySelector('#configFooterSloganHidden').closest('label').insertAdjacentHTML('beforebegin','<label class="wide"><input id="configHeroEyebrowHidden" type="checkbox"> Ocultar “TRADIÇÃO EM CADA FATIA” no topo</label>');
   configPanel.querySelector('.form-grid').insertAdjacentHTML('afterbegin','<label class="wide">Nome do aplicativo instalado<input id="configInstallAppName" type="text" maxlength="40" placeholder="Ex.: Sabor do Nordeste" required><small>Este nome será usado quando o cliente adicionar a vitrine à tela inicial.</small></label><label class="wide">Nome do botão de preferências<input id="configPreferenceButtonLabel" type="text" maxlength="60" placeholder="Ex.: Personalizar este produto ou serviço"><small>Este botão permite ao cliente informar o que não quer ou o que gostaria de substituir.</small></label>');
@@ -1200,44 +1206,6 @@
   configViews.hero.append($('#removeHeroImage'));
   configViews.hero.append($('#removeVisualBackground'));
   configViews.integrations.append(legacyOgControls);
-  legacyOgControls.querySelector('#saveShareCover').addEventListener('click',async()=>{
-    const file=legacyOgControls.querySelector('#shareCoverFile').files[0];
-    const status=legacyOgControls.querySelector('#shareCoverStatus');
-    if(!file){status.textContent='Escolha uma imagem primeiro.';return;}
-    if(file.size>12*1024*1024){status.textContent='Escolha uma imagem de até 12 MB.';return;}
-    let managerKey='';
-    const button=legacyOgControls.querySelector('#saveShareCover');button.disabled=true;status.textContent='Salvando a imagem…';
-    try{
-      const publication=await fetch(catalogEndpoint('coverPublicationStatus'),{cache:'no-store'}).then(response=>response.json());
-      if(publication.configured){
-        managerKey=driveAccountsPanel.querySelector('#driveManagerKey').value.trim()||sessionStorage.getItem('assisCoverManagerKey')||'';
-        if(!managerKey){managerKey=window.prompt('Digite a chave de gerenciamento do Google Drive para salvar a capa.');if(managerKey===null){status.textContent='Ação cancelada.';return;}managerKey=managerKey.trim();}
-        if(!managerKey){status.textContent='Informe a chave de gerenciamento.';return;}
-        sessionStorage.setItem('assisCoverManagerKey',managerKey);
-      }
-      const image=await compactImage(file,1200,0.88,{width:1200,height:630});
-      // Keep a local copy for the native share sheet, which cannot fetch every Drive URL due to CORS.
-      localStorage.setItem('assisShareCoverData',image);
-      const revision='cover_'+Date.now()+'_'+Math.random().toString(36).slice(2);
-      await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'saveWhatsAppCover',revision,image,managerKey})});
-      let result;
-      for(let attempt=0;attempt<60;attempt++){
-        const response=await fetch(catalogEndpoint('catalogStatus',{revision}),{cache:'no-store'});
-        if(!response.ok)throw new Error('Não foi possível confirmar o salvamento.');
-        result=await response.json();
-        if(result.status==='ok'||result.status==='error'||result.status==='invalid')break;
-        await new Promise(resolve=>setTimeout(resolve,500));
-      }
-      if(result?.status!=='ok')throw new Error(result?.message||'A planilha não confirmou o salvamento.');
-      business={...business,ogImage:result.imageUrl};
-      if(result.imageVersion){business.ogImageVersion=result.imageVersion;localStorage.setItem('assisShareCoverDataVersion',result.imageVersion);}
-      localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));
-      applyOgPreview();
-      status.textContent=result.githubAuto?'Capa salva e publicada. Use “Compartilhar vitrine” para enviar o link atualizado.':'Capa salva no Google Drive. A atualização da prévia do WhatsApp não está ativada.';
-      legacyOgControls.querySelector('#shareCoverFile').value='';
-    }catch(error){console.error('Não foi possível salvar a capa do link:',error);status.textContent=error.message||'Não foi possível salvar a imagem.';}
-    finally{button.disabled=false;}
-  });
   const driveAccountsPanel=document.createElement('section');
   driveAccountsPanel.className='drive-accounts wide';
   driveAccountsPanel.innerHTML='<h3>Contas Google Drive</h3><p>As novas fotos usam a conta preferida. Quando ela fica sem espaço, o sistema tenta a próxima conta ativa. Fotos antigas continuam na conta original.</p><div id="driveAccountsList" aria-live="polite"></div><label>Chave de gerenciamento<input id="driveManagerKey" type="password" autocomplete="off"></label><label>Nome da conta adicional<input id="driveAccountName" maxlength="60" placeholder="Ex.: Drive 2"></label><label>URL do aplicativo da Web da conta adicional<input id="driveAccountUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"></label><label>Chave de conexão da conta adicional<input id="driveWorkerKey" type="password" autocomplete="off"></label><button type="button" class="text-button" id="addDriveAccount">Conectar conta Google Drive</button><p id="driveAccountsNotice" role="status" aria-live="polite" hidden></p><details><summary>Como conectar outra conta</summary><ol><li>Na conta principal, atualize e publique o script.txt. Execute initializeDriveManager e copie a chave do registro.</li><li>Na conta adicional, crie um projeto Apps Script e cole o conteúdo de <a href="drive-conta-adicional.txt" target="_blank" rel="noopener">drive-conta-adicional.txt</a>.</li><li>Execute initializeDriveWorker e copie a chave do registro. Publique como aplicativo da Web executado como você.</li><li>Copie a URL publicada terminada em /exec. Preencha os campos acima e clique em Conectar conta Google Drive.</li></ol></details>';
@@ -1328,6 +1296,7 @@
     $('#configFooterPhoneEnabled').checked=visualSettings.footerPhoneEnabled!==false;
     $('#configHeroEyebrowHidden').checked=Boolean(visualSettings.heroEyebrowHidden);
     $('#configSpecificationsTitle').value=visualSettings.specificationsTitle||visualDefaults.specificationsTitle;
+    $('#configHideReadDescription').checked=Boolean(visualSettings.hideReadDescription);
     $('#configPreferenceButtonLabel').value=visualSettings.preferenceButtonLabel||'Personalizar este produto ou serviço';
     $('#configPageColor').value=visualSettings.page||visualDefaults.page;
     $('#configPageColor').style.backgroundColor=$('#configPageColor').value;
@@ -1356,10 +1325,12 @@
     visualSettings.heroEyebrowHidden=$('#configHeroEyebrowHidden').checked;
     visualSettings.specificationsTitle=$('#configSpecificationsTitle').value.trim()||visualDefaults.specificationsTitle;
     visualSettings.preferenceButtonLabel=$('#configPreferenceButtonLabel').value.trim()||'Personalizar este produto ou serviço';
+    visualSettings.hideReadDescription=$('#configHideReadDescription').checked;
+    $('#readDescription').hidden=visualSettings.hideReadDescription||!($('#detailDescription').textContent.trim()||$('#detailIngredients').textContent.trim());
     visualSettings.page=$('#configPageColor').value||visualDefaults.page;
     applyVisualSettings(); applyFooterSloganSetting(); render(); persistVisualSettings();
   };
-  configPanel.querySelectorAll('#configMenuTitle,#configMenuTitleHidden,#configMenuEyebrow,#configMenuEyebrowHidden,#configFooterSloganHidden,#configFooterAddressEnabled,#configFooterPhoneEnabled,#configHeroEyebrowHidden,#configSpecificationsTitle,#configPreferenceButtonLabel,#configPageColor').forEach(input=>input.addEventListener(input.type==='checkbox'||input.type==='color'?'change':'input',updateConfigPreview));
+  configPanel.querySelectorAll('#configMenuTitle,#configMenuTitleHidden,#configMenuEyebrow,#configMenuEyebrowHidden,#configFooterSloganHidden,#configFooterAddressEnabled,#configFooterPhoneEnabled,#configHeroEyebrowHidden,#configSpecificationsTitle,#configHideReadDescription,#configPreferenceButtonLabel,#configPageColor').forEach(input=>input.addEventListener(input.type==='checkbox'||input.type==='color'?'change':'input',updateConfigPreview));
   $('#configForm').addEventListener('submit',()=>{visualSettings.footerSloganHidden=$('#configFooterSloganHidden').checked;visualSettings.heroEyebrowHidden=$('#configHeroEyebrowHidden').checked;});
   $('#configForm').addEventListener('submit',async event=>{
     event.preventDefault();
@@ -1652,7 +1623,7 @@
   $('#adminList').addEventListener('click',async event=>{const stock=event.target.closest('[data-stock]');const edit=event.target.closest('[data-edit]');const remove=event.target.closest('[data-delete]');if(stock){const dish=dishes.find(item=>item.id===stock.dataset.stock);if(!dish)return;const password=window.prompt(`Digite a senha da área restrita para ${dish.outOfStock?'marcar como disponível':'marcar como em falta'} “${dish.name}”.`);if(password===null)return;if(password!==ownerPassword){toast('Senha incorreta. O estoque não foi alterado.');return;}dish.outOfStock=!dish.outOfStock;try{await save();render();renderAdmin();toast(dish.outOfStock?'Produto marcado como em falta.':'Produto marcado como disponível.');}catch(error){dish.outOfStock=!dish.outOfStock;console.error('Não foi possível salvar o estoque:',error);toast('Não foi possível salvar a alteração.');}return;}if(edit){setDishAdminView('form');editDish(edit.dataset.edit);}if(remove){const dish=dishes.find(item=>item.id===remove.dataset.delete);if(dish&&confirm(`Excluir “${dish.name}” do cardápio?`)){const password=await requestPassword('Digite a senha da área restrita para excluir este produto.');if(password===null)return;const previousDishes=dishes;dishes=dishes.filter(item=>item.id!==dish.id);try{await save();render();renderAdmin();toast('Produto removido.');}catch(error){dishes=previousDishes;console.error(error);toast('Não foi possível remover o produto.');}}}});
   $('#editBusinessName').required = false;
   $('#editTagline').required = false;
-  $('#hoursForm').addEventListener('submit',async event=>{event.preventDefault();business.weeklyHours={};document.querySelectorAll('#weeklyHours [data-day]').forEach(row=>{business.weeklyHours[row.dataset.day]={closed:row.querySelector('[data-closed]').checked,openTime:row.querySelector('[data-open]').value,closeTime:row.querySelector('[data-close]').value};});try{localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));renderBusinessHours();toast('Horário salvo!');await syncToSheet({action:'saveBusiness',business});}catch(error){console.error('Não foi possível salvar o horário:',error);toast('Não foi possível salvar o horário.');}});
+  $('#hoursForm').addEventListener('submit',async event=>{event.preventDefault();business.weeklyHours={};document.querySelectorAll('#weeklyHours [data-day]').forEach(row=>{business.weeklyHours[row.dataset.day]={closed:row.querySelector('[data-closed]').checked,openTime:row.querySelector('[data-open]').value,closeTime:row.querySelector('[data-close-time]').value};});try{localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));renderBusinessHours();toast('Horário salvo!');await syncToSheet({action:'saveBusiness',business});}catch(error){console.error('Não foi possível salvar o horário:',error);toast('Não foi possível salvar o horário.');}});
   $('#identityForm').addEventListener('submit', async event => {
     event.preventDefault();
     const whatsapp = $('#editWhatsapp').value.trim();
@@ -1725,38 +1696,16 @@
   $('#addToCart').addEventListener('click',()=>{const dish=dishes.find(item=>item.id===selectedDishId);if(!dish)return;if(!isSpecialCategory(dish.category)&&!isBusinessOpen()){renderBusinessHours();toast('A solicitação fica disponível durante o horário de funcionamento.');return;}if(!isDishAvailable(dish)){render();$('#foodDialog').close();toast('Este Especial do dia está fora do período programado.');return;}const preference=$('#productPreference').value.trim();const existing=cart.find(item=>item.id===dish.id&&item.preference===preference);if(existing)existing.quantity++;else cart.push({id:dish.id,name:dish.name,price:Number(dish.price),quantity:1,preference});renderCart();$('#foodDialog').close();$('#cartDialog').showModal();});
   $('#shareLaunch').addEventListener('click',async()=>{
     const sharedUrl=new URL(location.href);
-    if(business.ogImageVersion)sharedUrl.searchParams.set('capa',business.ogImageVersion);
-    const savedShortUrl=String(business.shortUrl||read('saborNordesteBusiness',{}).shortUrl||'').trim();
-    const shareData={title:business.name||document.title,text:business.shareText||'Confira a vitrine de Assis Serviços Digitais',url:savedShortUrl||sharedUrl.href};
+    const shareData={title:business.name||document.title,text:business.shareText||'Confira a vitrine de Assis Serviços Digitais',url:sharedUrl.href};
     if(navigator.share){
-      const localCover=business.ogImageVersion&&localStorage.getItem('assisShareCoverDataVersion')===business.ogImageVersion?localStorage.getItem('assisShareCoverData'):'';
-      const coverUrl=localCover||business.ogImage||business.heroImage||defaultOgImage;
-      if(coverUrl&&window.File&&navigator.canShare){
-        try{
-          let imageData=coverUrl;
-          const driveId=driveImageId(coverUrl);
-          if(driveId){
-            imageData=driveImageCache.get(driveId)||await readDrivePhoto(driveId);
-            if(!imageData?.startsWith('data:image/')){
-              const driveResponse=await fetch(catalogEndpoint('catalogImage',{fileId:driveId}),{cache:'no-store'});
-              if(!driveResponse.ok)throw new Error('Falha ao carregar foto do Drive');
-              const result=await driveResponse.json();
-              imageData=result.data;
-              if(!imageData?.startsWith('data:image/'))throw new Error('Foto do Drive indisponível');
-              void writeDrivePhoto(driveId,imageData);
-              driveImageCache.set(driveId,imageData);
-            }
-          }
-          const response=imageData.startsWith('data:image/')?await fetch(imageData):await fetch(imageData,{mode:'cors',cache:'force-cache'});
-          if(!response.ok)throw new Error('Não foi possível carregar a capa salva.');
-          const blob=await response.blob();
-          const mime=blob.type||'image/jpeg';
-          const extension=mime==='image/png'?'png':mime==='image/webp'?'webp':'jpg';
-          const coverFile=new File([blob],`capa-vitrine.${extension}`,{type:mime});
+      try{
+        const response=await fetch(defaultOgImage,{cache:'no-store'});
+        if(response.ok){
+          const coverFile=new File([await response.blob()],'capa-compartilhamento.jpg',{type:'image/jpeg'});
           const withCover={...shareData,files:[coverFile]};
-          if(navigator.canShare(withCover)){await navigator.share(withCover);return;}
-        }catch(error){if(error.name==='AbortError')return;console.warn('Não foi possível anexar a capa salva; compartilhando o link da vitrine.',error);}
-      }
+          if(navigator.canShare?.(withCover)){await navigator.share(withCover);return;}
+        }
+      }catch(error){if(error.name==='AbortError')return;console.warn('Não foi possível anexar a capa JPEG; compartilhando o link da vitrine.',error);}
       if(!navigator.canShare||navigator.canShare(shareData)){
         try{await navigator.share(shareData);return;}catch(error){if(error.name==='AbortError')return;console.warn('O compartilhamento nativo não ficou disponível; oferecendo cópia do link.',error);}
       }
@@ -1767,6 +1716,9 @@
       const copied=document.execCommand('copy');field.remove();if(copied){toast('Link da vitrine copiado!');return;}
     }catch(error){console.warn('A cópia automática do link não ficou disponível.',error);}
     window.prompt('Copie o link da vitrine para compartilhar:',shareData.url);
+  });
+  $('.admin-tabs [data-tab="identity"]').addEventListener('click',()=>{
+    $('#editShareText').value=business.shareText||'Confira a vitrine de Assis Serviços Digitais';
   });
   const backToTopButton=$('#backToTop');
   function updateBackToTopVisibility(){if(backToTopButton)backToTopButton.hidden=window.scrollY<320;}

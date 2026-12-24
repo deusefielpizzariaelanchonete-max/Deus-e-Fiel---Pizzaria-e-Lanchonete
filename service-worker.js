@@ -1,7 +1,7 @@
 'use strict';
 
-const CACHE_NAME = 'sabor-nordeste-pizzaria-v79';
-const APP_FILES = ['./', './index.html', './styles.css', './settings.css', './app.js', './manifest.webmanifest', './icon.ico', './capa-compartilhamento.jpg'];
+const CACHE_NAME = 'sabor-nordeste-pizzaria-v78';
+const APP_FILES = ['./', './index.html', './styles.css', './settings.css', './app.js', './manifest.webmanifest', './icon.ico'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));

@@ -1091,17 +1091,19 @@
   }
   function createProjectScriptDialog(){
     let dialog=$('#projectScriptDialog');
-    if(dialog)return dialog;
-    dialog=document.createElement('dialog');dialog.id='projectScriptDialog';dialog.className='dialog small-dialog';
-    dialog.innerHTML='<button type="button" class="close-button" aria-label="Fechar">×</button><div class="dialog-body"><span class="eyebrow dark">SCRIPT DO PROJETO</span><h2>URL do script</h2><p id="projectScriptStatus" role="status"></p><input id="projectScriptUrl" type="url" readonly aria-label="URL do Apps Script"><button type="button" class="primary-button" id="copyProjectScript">Copiar URL</button></div>';
-    document.body.append(dialog);
-    dialog.querySelector('.close-button').addEventListener('click',()=>dialog.close());
-    dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
-    dialog.querySelector('#copyProjectScript').addEventListener('click',async()=>{
+    if(!dialog){dialog=document.createElement('dialog');dialog.id='projectScriptDialog';dialog.className='dialog small-dialog';document.body.append(dialog);}
+    if(!dialog.querySelector('#projectScriptUrl')||!dialog.querySelector('#projectScriptStatus')||!dialog.querySelector('#copyProjectScript'))dialog.innerHTML='<button type="button" class="close-button" aria-label="Fechar">×</button><div class="dialog-body"><span class="eyebrow dark">SCRIPT DO PROJETO</span><h2>URL do script</h2><p id="projectScriptStatus" role="status"></p><input id="projectScriptUrl" type="url" readonly aria-label="URL do Apps Script"><button type="button" class="primary-button" id="copyProjectScript">Copiar URL</button></div>';
+    const closeButton=dialog.querySelector('[data-script-close],.close-button'),copyButton=dialog.querySelector('#copyProjectScript');
+    if(closeButton)closeButton.onclick=event=>{event.preventDefault();dialog.close();};
+    dialog.onclick=event=>{if(event.target===dialog)dialog.close();};
+    copyButton.onclick=async()=>{
       const field=dialog.querySelector('#projectScriptUrl'),status=dialog.querySelector('#projectScriptStatus');
-      try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(field.value);else{field.focus();field.select();if(!document.execCommand('copy'))throw new Error('copy failed');}status.textContent='URL copiado.';toast('URL do script copiado.');}
-      catch(error){status.textContent='Não foi possível copiar automaticamente. Selecione o URL e copie manualmente.';field.focus();field.select();}
-    });
+      let copied=false;
+      try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(field.value);copied=true;}}catch(error){}
+      if(!copied){field.focus();field.select();try{copied=Boolean(document.execCommand&&document.execCommand('copy'));}catch(error){copied=false;}}
+      if(copied){status.textContent='URL copiado.';toast('URL do script copiado.');}
+      else status.textContent='O URL está selecionado. Toque e segure para copiar.';
+    };
     return dialog;
   }
   $('#numericKeypad').addEventListener('click',async event=>{
@@ -1109,9 +1111,15 @@
     const entered=await requestPassword('Digite a senha completa *1410* para revelar o URL do script.',value=>String(value||'').replace(/\s/g,'')==='*1410*');
     if(entered===null)return;
     let information={};try{information=JSON.parse(localStorage.getItem('assisOwnerInformation')||'{}');}catch(error){}
-    try{const response=await fetch(catalogEndpoint('ownerInformation',{code:'*1410*'}),{cache:'no-store'});if(response.ok){const result=await response.json();if(result.available&&result.information){information={...information,...result.information,secrets:information.secrets||''};localStorage.setItem('assisOwnerInformation',JSON.stringify(information));}}}catch(error){console.error('Não foi possível carregar o URL da planilha:',error);}
     const dialog=createProjectScriptDialog(),field=dialog.querySelector('#projectScriptUrl'),status=dialog.querySelector('#projectScriptStatus'),copy=dialog.querySelector('#copyProjectScript');
-    field.value=String(information.scriptUrl||'').trim();copy.disabled=!field.value;status.textContent=field.value?'URL carregado. Toque em Copiar URL para copiar.':'Nenhum URL está salvo na aba Informação.';dialog.showModal();
+    field.value=String(information.scriptUrl||'').trim();copy.disabled=!field.value;status.textContent=field.value?'URL local disponível. Verificando a planilha…':'Buscando o URL na planilha…';if(!dialog.open)dialog.showModal();
+    try{
+      const response=await fetch(catalogEndpoint('ownerInformation',{code:'*1410*'}),{cache:'no-store'});
+      if(!response.ok)throw new Error('A planilha não respondeu.');
+      const result=await response.json();
+      if(result.available&&result.information){information={...information,...result.information,secrets:information.secrets||''};localStorage.setItem('assisOwnerInformation',JSON.stringify(information));field.value=String(information.scriptUrl||'').trim();copy.disabled=!field.value;status.textContent=field.value?'URL carregado. Toque em Copiar URL para copiar.':'Nenhum URL está salvo na aba Informação.';}
+      else status.textContent=field.value?'URL local disponível. Toque em Copiar URL para copiar.':'Nenhum URL está salvo na aba Informação.';
+    }catch(error){console.error('Não foi possível carregar o URL da planilha:',error);status.textContent=field.value?'URL local disponível. Toque em Copiar URL para copiar.':'Não foi possível carregar o URL. Confira a conexão e tente novamente.';}
   });
   let passwordKeypadTarget=$('#currentPassword');
   ['#currentPassword','#newPassword','#confirmPassword'].forEach(selector=>$(selector).addEventListener('focus',event=>{passwordKeypadTarget=event.currentTarget;}));

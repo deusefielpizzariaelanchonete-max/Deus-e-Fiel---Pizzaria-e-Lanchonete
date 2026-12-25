@@ -2,8 +2,10 @@
   'use strict';
   // Para transferir o backend para outra conta, atualize esta URL e publique o site.
   const FIXED_API_URL = 'https://script.google.com/macros/s/AKfycbzn6qSaCH-qnPbsmElZCx_Oerlz2ueQjIVgD-9AjGVf8gN0NGbSaSP8PYDmTahg6Ac/exec';
-  localStorage.setItem('AssisServiçoDigitaisApiUrl', FIXED_API_URL);
-  let API_URL = FIXED_API_URL;
+  const MAINTENANCE_API_KEY = 'assisMaintenanceApiUrl';
+  const savedMaintenanceApiUrl = localStorage.getItem(MAINTENANCE_API_KEY) || '';
+  let API_URL = savedMaintenanceApiUrl || FIXED_API_URL;
+  localStorage.setItem('AssisServiçoDigitaisApiUrl', API_URL);
   const PHOTO = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=700&q=82`;
   const initialDishes = [
     {id:'pizza-marguerita',name:'Pizza Marguerita',category:'Pizzas clássicas',price:42,description:'Clássica combinação de molho artesanal, queijo derretido e manjericão fresco.',ingredients:'Massa de fermentação lenta, molho de tomate, muçarela, tomate e manjericão. Tamanho grande, 8 fatias.',image:PHOTO('photo-1579751626657-72bc17010498')},
@@ -225,6 +227,8 @@
   }, true);
   let dishRevision=0,dishSyncQueue=Promise.resolve(true),lastCatalogSyncError="",catalogSyncBusy=0;
   let catalogPending=localStorage.getItem('saborNordesteCatalogPending')==='1';
+  // Evita enviar ao sistema do cliente uma sincronização que ficou pendente no aparelho.
+  if(savedMaintenanceApiUrl){catalogPending=false;localStorage.removeItem('saborNordesteCatalogPending');}
   function markCatalogPending(value){
     catalogPending=value;
     try{if(value)localStorage.setItem('saborNordesteCatalogPending','1');else localStorage.removeItem('saborNordesteCatalogPending');}
@@ -277,7 +281,7 @@
     return dishSyncQueue;
   }
   function retryPendingCatalog(){
-    if(catalogPending&&!catalogSyncBusy&&navigator.onLine!==false){
+    if(!localStorage.getItem(MAINTENANCE_API_KEY)&&catalogPending&&!catalogSyncBusy&&navigator.onLine!==false){
       queueCatalogSync(structuredClone(dishes),dishRevision);
     }
   }
@@ -1078,16 +1082,21 @@
   $('#specialFeature').addEventListener('click',event=>{const feature=event.currentTarget;if(feature.dataset.food)activateDish(feature.dataset.food);});
   $('#foodGrid').addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('[data-food]')){event.preventDefault();activateDish(event.target.dataset.food);}});
   $('#dishCategory').addEventListener('change',updateAffiliateField);
+  function updateMaintenanceLoginControls(){const activeUrl=localStorage.getItem(MAINTENANCE_API_KEY)||'';$('#maintenanceScriptUrl').value=activeUrl;$('#maintenanceSystemStatus').textContent=activeUrl?'Modo de manutenção ativo: as alterações são enviadas para o sistema conectado.':'Conectado ao seu sistema principal.';$('#returnOwnSystem').hidden=!activeUrl;}
+  $('#openMaintenanceAccess').addEventListener('click',()=>{if($('#ownerPassword').value!=='*5515'){$('#loginError').textContent='Digite a senha mestre no teclado para abrir a manutenção.';return;}$('#ownerPassword').value='';$('#loginError').textContent='';$('#loginDialog').close();updateMaintenanceLoginControls();$('#maintenanceDialog').showModal();});
+  $('#maintenanceDialog [data-maintenance-close]').addEventListener('click',()=>$('#maintenanceDialog').close());
   $('#ownerButton').addEventListener('click',()=>{$('#loginError').textContent='';$('#ownerPassword').value='';$('#loginDialog').showModal();setTimeout(()=>$('#ownerPassword').focus(),50);});
   $('#numericKeypad').addEventListener('click',event=>{const key=event.target.closest('[data-key]')?.dataset.key;if(!key)return;const input=$('#ownerPassword');if(key==='clear')input.value='';else if(key==='delete')input.value=input.value.slice(0,-1);else input.value+=key;input.dispatchEvent(new Event('input',{bubbles:true}));$('#loginError').textContent='';});
   function requestPassword(message,validator=value=>value===ownerPassword){return new Promise(resolve=>{const dialog=$('#confirmPasswordDialog'),form=$('#confirmPasswordForm'),input=$('#confirmPasswordInput'),error=$('#confirmPasswordError'),keypad=$('#confirmPasswordKeypad');$('#confirmPasswordMessage').textContent=message;input.value='';error.textContent='';if(!keypad.querySelector('[data-confirm-key="*"]')){const star=document.createElement('button');star.type='button';star.dataset.confirmKey='*';star.textContent='*';star.setAttribute('aria-label','Asterisco');keypad.append(star);}const finish=value=>{form.removeEventListener('submit',submit);dialog.removeEventListener('close',cancel);dialog.close();resolve(value);};const submit=event=>{event.preventDefault();if(!validator(input.value)){error.textContent='Senha incorreta. Tente novamente.';input.value='';return;}finish(input.value);};const cancel=()=>{form.removeEventListener('submit',submit);dialog.removeEventListener('close',cancel);resolve(null);};form.addEventListener('submit',submit);dialog.addEventListener('close',cancel);keypad.onclick=event=>{const key=event.target.closest('[data-confirm-key]')?.dataset.confirmKey;if(!key)return;if(key==='clear')input.value='';else if(key==='delete')input.value=input.value.slice(0,-1);else input.value+=key;error.textContent='';};$('#confirmPasswordDialog [data-password-cancel]').onclick=()=>dialog.close();dialog.showModal();setTimeout(()=>input.focus(),50);});}
   const loginKeypad=$('#numericKeypad');
   if(loginKeypad){
     loginKeypad.style.gridTemplateColumns='repeat(4,minmax(0,1fr))';
-    const loginPositions={'1':[1,1],'2':[1,2],'3':[1,3],'4':[2,1],'5':[2,2],'6':[2,3],'7':[3,1],'8':[3,2],'9':[3,3],'clear':[4,1],'0':[4,3],'delete':[4,4]};
+    const loginPositions={'1':[1,1],'2':[1,2],'3':[1,3],'4':[2,1],'5':[2,2],'6':[2,3],'7':[3,1],'8':[3,2],'9':[3,3],'clear':[4,1],'0':[4,2],'delete':[4,4]};
     Object.entries(loginPositions).forEach(([key,[row,column]])=>{const button=loginKeypad.querySelector(`[data-key="${key}"]`);if(button){button.style.gridRow=String(row);button.style.gridColumn=String(column);}});
-    if(!loginKeypad.querySelector('[data-key="*"]')){const star=document.createElement('button');star.type='button';star.dataset.key='*';star.textContent='*';star.setAttribute('aria-label','Asterisco');star.style.gridRow='4';star.style.gridColumn='2';loginKeypad.append(star);}
-    if(!$('#showProjectScript')){const button=document.createElement('button');button.type='button';button.id='showProjectScript';button.textContent='Script';button.setAttribute('aria-label','Abrir URL do script');button.style.gridRow='3';button.style.gridColumn='4';button.style.background='#a83220';button.style.color='#fff';button.style.fontSize='12px';loginKeypad.append(button);}
+    if(!loginKeypad.querySelector('[data-key="*"]')){const star=document.createElement('button');star.type='button';star.dataset.key='*';star.textContent='*';star.setAttribute('aria-label','Asterisco');loginKeypad.append(star);}
+    const loginStar=loginKeypad.querySelector('[data-key="*"]');if(loginStar){loginStar.style.gridRow='4';loginStar.style.gridColumn='3';}
+    if(!$('#showProjectScript')){const button=document.createElement('button');button.type='button';button.id='showProjectScript';button.textContent='Script';button.setAttribute('aria-label','Abrir URL do script');button.style.background='#a83220';button.style.color='#fff';button.style.fontSize='12px';loginKeypad.append(button);}
+    const scriptButton=$('#showProjectScript');if(scriptButton){scriptButton.style.gridRow='1';scriptButton.style.gridColumn='4';}
   }
   function createProjectScriptDialog(){
     let dialog=$('#projectScriptDialog');
@@ -1404,7 +1413,7 @@
     if(protectedConfigOpen){closeProtectedConfig();return;}
     const enteredPassword=window.prompt('Digite a senha para abrir as configurações protegidas.');
     if(enteredPassword===null)return;
-    if(enteredPassword!=='A5515'){toast('Senha incorreta.');return;}
+    if(enteredPassword!=='A5515'&&enteredPassword!=='*5515'){toast('Senha incorreta.');return;}
     protectedConfigOpen=true;
     configSubnav.querySelectorAll('[data-config-view]').forEach(tab=>{tab.hidden=false;});
     configLockTab.textContent='🔒 Bloquear';
@@ -1422,6 +1431,8 @@
     configPanel.querySelectorAll('[data-config-view-panel]').forEach(panel=>{panel.hidden=panel.dataset.configViewPanel!==button.dataset.configView;});
   });
   $('#toggleOwnerSecrets').addEventListener('click',event=>{const input=$('#ownerSecrets');const visible=input.type==='text';input.type=visible?'password':'text';event.currentTarget.textContent=visible?'Mostrar senhas':'Ocultar senhas';event.currentTarget.setAttribute('aria-pressed',String(!visible));});
+  $('#connectMaintenanceSystem').addEventListener('click',async()=>{const input=$('#maintenanceScriptUrl');const status=$('#maintenanceSystemStatus');const url=input.value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)){status.textContent='Cole a URL publicada do Apps Script, terminada em /exec.';input.focus();return;}if(url===FIXED_API_URL){status.textContent='Essa é a URL do seu sistema principal. Use “Voltar ao meu sistema”.';return;}if(catalogSyncBusy){status.textContent='Aguarde a sincronização atual do seu sistema terminar antes de trocar.';return;}status.textContent='Verificando acesso ao sistema…';try{const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw new Error('O Apps Script não respondeu.');const data=await response.json();if(typeof data.initialized!=='boolean')throw new Error('Essa URL não parece ser um Apps Script compatível com este catálogo.');localStorage.setItem(MAINTENANCE_API_KEY,url);localStorage.removeItem('saborNordesteCatalogPending');location.reload();}catch(error){status.textContent=error.message||'Não foi possível conectar. Confira a URL e a permissão de acesso.';}});
+  $('#returnOwnSystem').addEventListener('click',()=>{localStorage.removeItem(MAINTENANCE_API_KEY);localStorage.setItem('AssisServiçoDigitaisApiUrl',FIXED_API_URL);localStorage.removeItem('saborNordesteCatalogPending');location.reload();});
   $('#informationForm').addEventListener('submit',async event=>{event.preventDefault();const information={notes:$('#ownerNotes').value,email:$('#ownerEmail').value.trim(),github:$('#ownerGithub').value.trim(),scriptUrl:$('#ownerScriptUrl').value.trim(),secrets:$('#ownerSecrets').value};try{localStorage.setItem('assisOwnerInformation',JSON.stringify(information));const saved=await syncToSheet({action:'saveOwnerInformation',information:{notes:information.notes,email:information.email,github:information.github,scriptUrl:information.scriptUrl}});if(saved)toast('Informações salvas na planilha e neste aparelho. As senhas ficam só neste aparelho.');closeOwnerPanelAfterSave();}catch(error){console.error('Não foi possível salvar as informações privadas:',error);toast('Não foi possível salvar as informações.');}});
   function fillConfigForm(){
     $('#configInstagram').value=business.socialLinks?.instagram||'';

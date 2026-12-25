@@ -1080,7 +1080,39 @@
   $('#dishCategory').addEventListener('change',updateAffiliateField);
   $('#ownerButton').addEventListener('click',()=>{$('#loginError').textContent='';$('#ownerPassword').value='';$('#loginDialog').showModal();setTimeout(()=>$('#ownerPassword').focus(),50);});
   $('#numericKeypad').addEventListener('click',event=>{const key=event.target.closest('[data-key]')?.dataset.key;if(!key)return;const input=$('#ownerPassword');if(key==='clear')input.value='';else if(key==='delete')input.value=input.value.slice(0,-1);else input.value+=key;input.dispatchEvent(new Event('input',{bubbles:true}));$('#loginError').textContent='';});
-  function requestPassword(message){return new Promise(resolve=>{const dialog=$('#confirmPasswordDialog'),form=$('#confirmPasswordForm'),input=$('#confirmPasswordInput'),error=$('#confirmPasswordError');$('#confirmPasswordMessage').textContent=message;input.value='';error.textContent='';const finish=value=>{form.removeEventListener('submit',submit);dialog.removeEventListener('close',cancel);dialog.close();resolve(value);};const submit=event=>{event.preventDefault();if(input.value!==ownerPassword){error.textContent='Senha incorreta. Tente novamente.';input.value='';return;}finish(input.value);};const cancel=()=>{form.removeEventListener('submit',submit);dialog.removeEventListener('close',cancel);resolve(null);};form.addEventListener('submit',submit);dialog.addEventListener('close',cancel);$('#confirmPasswordKeypad').onclick=event=>{const key=event.target.closest('[data-confirm-key]')?.dataset.confirmKey;if(!key)return;if(key==='clear')input.value='';else if(key==='delete')input.value=input.value.slice(0,-1);else input.value+=key;error.textContent='';};$('#confirmPasswordDialog [data-password-cancel]').onclick=()=>dialog.close();dialog.showModal();setTimeout(()=>input.focus(),50);});}
+  function requestPassword(message,validator=value=>value===ownerPassword){return new Promise(resolve=>{const dialog=$('#confirmPasswordDialog'),form=$('#confirmPasswordForm'),input=$('#confirmPasswordInput'),error=$('#confirmPasswordError'),keypad=$('#confirmPasswordKeypad');$('#confirmPasswordMessage').textContent=message;input.value='';error.textContent='';if(!keypad.querySelector('[data-confirm-key="*"]')){const star=document.createElement('button');star.type='button';star.dataset.confirmKey='*';star.textContent='*';star.setAttribute('aria-label','Asterisco');keypad.append(star);}const finish=value=>{form.removeEventListener('submit',submit);dialog.removeEventListener('close',cancel);dialog.close();resolve(value);};const submit=event=>{event.preventDefault();if(!validator(input.value)){error.textContent='Senha incorreta. Tente novamente.';input.value='';return;}finish(input.value);};const cancel=()=>{form.removeEventListener('submit',submit);dialog.removeEventListener('close',cancel);resolve(null);};form.addEventListener('submit',submit);dialog.addEventListener('close',cancel);keypad.onclick=event=>{const key=event.target.closest('[data-confirm-key]')?.dataset.confirmKey;if(!key)return;if(key==='clear')input.value='';else if(key==='delete')input.value=input.value.slice(0,-1);else input.value+=key;error.textContent='';};$('#confirmPasswordDialog [data-password-cancel]').onclick=()=>dialog.close();dialog.showModal();setTimeout(()=>input.focus(),50);});}
+  const loginKeypad=$('#numericKeypad');
+  if(loginKeypad){
+    loginKeypad.style.gridTemplateColumns='repeat(4,minmax(0,1fr))';
+    const loginPositions={'1':[1,1],'2':[1,2],'3':[1,3],'4':[2,1],'5':[2,2],'6':[2,3],'7':[3,1],'8':[3,2],'9':[3,3],'clear':[4,1],'0':[4,3],'delete':[4,4]};
+    Object.entries(loginPositions).forEach(([key,[row,column]])=>{const button=loginKeypad.querySelector(`[data-key="${key}"]`);if(button){button.style.gridRow=String(row);button.style.gridColumn=String(column);}});
+    if(!loginKeypad.querySelector('[data-key="*"]')){const star=document.createElement('button');star.type='button';star.dataset.key='*';star.textContent='*';star.setAttribute('aria-label','Asterisco');star.style.gridRow='4';star.style.gridColumn='2';loginKeypad.append(star);}
+    if(!$('#showProjectScript')){const button=document.createElement('button');button.type='button';button.id='showProjectScript';button.textContent='Script';button.setAttribute('aria-label','Abrir URL do script');button.style.gridRow='3';button.style.gridColumn='4';button.style.background='#a83220';button.style.color='#fff';button.style.fontSize='12px';loginKeypad.append(button);}
+  }
+  function createProjectScriptDialog(){
+    let dialog=$('#projectScriptDialog');
+    if(dialog)return dialog;
+    dialog=document.createElement('dialog');dialog.id='projectScriptDialog';dialog.className='dialog small-dialog';
+    dialog.innerHTML='<button type="button" class="close-button" aria-label="Fechar">×</button><div class="dialog-body"><span class="eyebrow dark">SCRIPT DO PROJETO</span><h2>URL do script</h2><p id="projectScriptStatus" role="status"></p><input id="projectScriptUrl" type="url" readonly aria-label="URL do Apps Script"><button type="button" class="primary-button" id="copyProjectScript">Copiar URL</button></div>';
+    document.body.append(dialog);
+    dialog.querySelector('.close-button').addEventListener('click',()=>dialog.close());
+    dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
+    dialog.querySelector('#copyProjectScript').addEventListener('click',async()=>{
+      const field=dialog.querySelector('#projectScriptUrl'),status=dialog.querySelector('#projectScriptStatus');
+      try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(field.value);else{field.focus();field.select();if(!document.execCommand('copy'))throw new Error('copy failed');}status.textContent='URL copiado.';toast('URL do script copiado.');}
+      catch(error){status.textContent='Não foi possível copiar automaticamente. Selecione o URL e copie manualmente.';field.focus();field.select();}
+    });
+    return dialog;
+  }
+  $('#numericKeypad').addEventListener('click',async event=>{
+    if(!event.target.closest('#showProjectScript'))return;
+    const entered=await requestPassword('Digite a senha completa *1410* para revelar o URL do script.',value=>String(value||'').replace(/\s/g,'')==='*1410*');
+    if(entered===null)return;
+    let information={};try{information=JSON.parse(localStorage.getItem('assisOwnerInformation')||'{}');}catch(error){}
+    try{const response=await fetch(catalogEndpoint('ownerInformation',{code:'*1410*'}),{cache:'no-store'});if(response.ok){const result=await response.json();if(result.available&&result.information){information={...information,...result.information,secrets:information.secrets||''};localStorage.setItem('assisOwnerInformation',JSON.stringify(information));}}}catch(error){console.error('Não foi possível carregar o URL da planilha:',error);}
+    const dialog=createProjectScriptDialog(),field=dialog.querySelector('#projectScriptUrl'),status=dialog.querySelector('#projectScriptStatus'),copy=dialog.querySelector('#copyProjectScript');
+    field.value=String(information.scriptUrl||'').trim();copy.disabled=!field.value;status.textContent=field.value?'URL carregado. Toque em Copiar URL para copiar.':'Nenhum URL está salvo na aba Informação.';dialog.showModal();
+  });
   let passwordKeypadTarget=$('#currentPassword');
   ['#currentPassword','#newPassword','#confirmPassword'].forEach(selector=>$(selector).addEventListener('focus',event=>{passwordKeypadTarget=event.currentTarget;}));
   $('#passwordNumericKeypad').addEventListener('click',event=>{const key=event.target.closest('[data-password-key]')?.dataset.passwordKey;if(!key)return;const input=passwordKeypadTarget;if(key==='clear')input.value='';else if(key==='delete')input.value=input.value.slice(0,-1);else input.value+=key;input.dispatchEvent(new Event('input',{bubbles:true}));$('#passwordError').textContent='';});
